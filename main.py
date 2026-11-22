@@ -1,40 +1,50 @@
-class Ship:
-    def __init__(self, name, speed):
-        self.name = name
-        self.speed = speed
-
-    def trip_time(self, distance):
-        return distance/self.speed
-
-ships = Ship("Orion", 15), Ship("Ozon", 25), Ship("Atlant", 20)
+stock = {"Rice": 50, "Flour": 30, "Sugar": 8, "Banana": 44}
 
 while True:
-    name = input("Какое судно? ")
+    print("\n---Запасы на судне---")
+    print("1 - Показать продукты. ")
+    print("2 - Списать продукты. ")
+    print("3 - Выход. ")
 
-    if name.lower() == "выход":
-        print("До свидания")
+    choise = input("Какой пункт Вас интересует? ").strip()
+
+    if choise == "1":
+        print("\n--Текущие запасы--")
+        for product, amount in stock.items():
+            print(f"{product}: {amount} кг. ")
+
+    elif choise == "2":
+        name = input("Название продукта: ").strip().capitalize()
+
+        if name not in stock:
+            print(f"Продукта {name}, нету в списке. ")
+            continue
+
+        try:
+            qty = float(input("Сколько нужно списать кг?: "))
+        except ValueError:
+            print("Нужно ввести число. кг. ")
+            continue
+
+        if qty < 0:
+            print("Количество дожно быть больше 0. ")
+            continue
+
+        if qty > stock[name]:
+            print(f"Нельзя списисть {qty} кг.На складе только {stock[name]} кг.")
+            continue
+
+        stock[name] -= qty
+        print(f"Cписано {qty}. Остаток {name}: {stock[name]} кг. ")
+
+        if stock[name] < 10:
+            print(f"Запас {name} меньше 10 кг. ")
+
+    elif choise == "3":
+        print("Выход")
         break
+    else:
+        print("Неверный пункт меню.Введите 1,2 или 3 пункт. ")
 
-    found = False
 
-    for ship in ships:
-        if ship.name.lower() == name.lower():
-            found = True
-
-            while True:
-                try:
-                    distance = float(input("Расстояние в милях? "))
-                    if distance <= 0:
-                        print("Расстояние должно быть больше 0 ")
-                        continue
-                    break
-                except ValueError:
-                    print("Нужно ввести число")
-
-            time = ship.trip_time(distance)
-
-            print(f"{ship.name}: {time:.1f} ч до порта. ")
-            break
-
-    if not found:
-        print("Такого судна нету в списке. ")
+           
