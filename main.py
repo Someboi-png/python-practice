@@ -1,50 +1,144 @@
-stock = {"Rice": 50, "Flour": 30, "Sugar": 8, "Banana": 44}
+from ships import Ship, CargoShip, PassengerShip
+from database import create_table, load_fleet_from_db, add_ship, delete_ship, update_ship_speed, get_fleet_stats, find_ship, get_sorted_fleet
+
+create_table()
+fleet = load_fleet_from_db()
+
+print("Флот успешно загружен из SQLite.")
+
+# ========== Начальный флот и загрузка ==========
+
+initial_fleet = [
+    Ship("Baltic Sea", 14, 2020),
+    CargoShip("Asia Ruby", 12, 2015, "Wheat"),
+    PassengerShip("Ocean Star", 15, 2018, 1200)
+]
+
+create_table()
+fleet = load_fleet_from_db()
+
+print("Флот успешно загружен из SQLite.")
+
+
+# ========== Система управления флотом ==========
+
+print("\n== СИСТЕМА УПРАВЛЕНИЯ ФЛОТОМ ==")
 
 while True:
-    print("\n---Запасы на судне---")
-    print("1 - Показать продукты. ")
-    print("2 - Списать продукты. ")
-    print("3 - Выход. ")
+    print("\n1 - Показать весь флот")
+    print("2 - Добавить обычное судно")
+    print("3 - Добавить грузовое судно")
+    print("4 - Добавить пассажирское судно")
+    print("5 - Найти судно")
+    print("6 - Удалить судно")
+    print("7 - Изменить скорость")
+    print("8 - Статистика флота")
+    print("9 - Выход")
 
-    choise = input("Какой пункт Вас интересует? ").strip()
+    choice = input("Какой пункт Вам необходимо выбрать?: ").strip()
 
-    if choise == "1":
-        print("\n--Текущие запасы--")
-        for product, amount in stock.items():
-            print(f"{product}: {amount} кг. ")
+    if choice == "1":
+        fleet = get_sorted_fleet()
 
-    elif choise == "2":
-        name = input("Название продукта: ").strip().capitalize()
+        if not fleet:
+            print("Флот пуст.")
+        else:
+            print("\n--- Весь флот ---")
+            for ship in fleet:
+                ship.show_info()
 
-        if name not in stock:
-            print(f"Продукта {name}, нету в списке. ")
-            continue
 
-        try:
-            qty = float(input("Сколько нужно списать кг?: "))
-        except ValueError:
-            print("Нужно ввести число. кг. ")
-            continue
+    elif choice == "2":
+        name = input("Название судна: ").strip()
+        speed = int(input("Скорость: "))
+        year = int(input("Год постройки: "))
 
-        if qty < 0:
-            print("Количество дожно быть больше 0. ")
-            continue
+        new_ship = Ship(name, speed, year)
 
-        if qty > stock[name]:
-            print(f"Нельзя списисть {qty} кг.На складе только {stock[name]} кг.")
-            continue
+        fleet.append(new_ship)
+        add_ship(new_ship)
 
-        stock[name] -= qty
-        print(f"Cписано {qty}. Остаток {name}: {stock[name]} кг. ")
+        print("Обычное судно добавлено и сохранено в SQLite.")
 
-        if stock[name] < 10:
-            print(f"Запас {name} меньше 10 кг. ")
+    elif choice == "3":
+        name = input("Название судна: ").strip()
+        speed = int(input("Скорость: "))
+        year = int(input("Год постройки: "))
+        cargo = input("Тип груза: ").strip()
 
-    elif choise == "3":
-        print("Выход")
+        new_ship = CargoShip(name, speed, year, cargo)
+
+        fleet.append(new_ship)
+        add_ship(new_ship)
+
+        print("Грузовое судно добавлено и сохранено в SQLite.")
+
+    elif choice == "4":
+        name = input("Название судна: ").strip()
+        speed = int(input("Скорость: "))
+        year = int(input("Год постройки: "))
+        passengers = int(input("Количество пассажиров: "))
+
+        new_ship = PassengerShip(name, speed, year, passengers)
+
+        fleet.append(new_ship)
+        add_ship(new_ship)
+
+        print("Пассажирское судно добавлено и сохранено в SQLite.")
+
+    elif choice == "5":
+        name = input("Введите название судна для поиска: ").strip()
+        ship = find_ship(name)
+
+        if ship:
+            ship.show_info()
+        else:
+            print("Судно не найдено.")
+
+
+    elif choice == "6":
+        name = input("Введите название судна для удаления: ").strip()
+        found = False
+
+        for ship in fleet[:]:
+            if ship.name.lower() == name.lower():
+                fleet.remove(ship)
+                delete_ship(ship.name)
+                found = True
+                print(f"Судно «{ship.name}» удалено.")
+                break
+
+        if not found:
+            print("Судно не найдено")
+
+    elif choice == "7":
+        name = input("Введите название судна: ").strip()
+        new_speed = int(input("Введите новую скорость: "))
+
+        if new_speed <= 0:
+            print("Скорость должна быть больше нуля")
+        else:
+            found = False
+
+            for ship in fleet:
+                if ship.name.lower() == name.lower():
+                    ship.speed = new_speed
+                    update_ship_speed(ship.name, new_speed)
+                    found = True
+                    print(f"Скорость судна «{ship.name}» изменена на {new_speed} узлов.")
+                    break
+
+            if not found:
+                print("Судно не найдено")
+
+    elif choice == "8":
+        total, cargo_count, passenger_count = get_fleet_stats()
+
+        print("\n--- Статистика флота ---")
+        print(f"Всего судов: {total}")
+        print(f"Грузовых судов: {cargo_count}")
+        print(f"Пассажирских судов: {passenger_count}")
+
+    elif choice == "9":
+        print("Выход из системы управления флотом.")
         break
-    else:
-        print("Неверный пункт меню.Введите 1,2 или 3 пункт. ")
-
-
-           
