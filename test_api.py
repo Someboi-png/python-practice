@@ -1,19 +1,13 @@
-
 import pytest
 import api
 
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
-from database import (
-    create_table,
-    add_ship,
-    delete_ship,
-    update_ship_speed,
-    find_ship,
-    get_sorted_fleet
-)
-
-from ships import CargoShip
+from db import get_db
+from models import Base, Ship as ShipModel, Port, User
+from auth import create_access_token, hash_password
 
 
 client = TestClient(api.app)
@@ -22,48 +16,63 @@ client = TestClient(api.app)
 # Отдельная база данных для каждого теста
 
 @pytest.fixture(autouse=True)
-def use_test_database(tmp_path, monkeypatch):
-    db_name = str(tmp_path / "test_fleet.db")
+def use_test_database(tmp_path):
+    test_db_path = tmp_path / "test_fleet.db"
 
-    create_table(db_name)
-
-    # Добавляем судно для теста поиска
-    add_ship(
-        CargoShip("Bianca", 33, 2007, "Metal Pipes"),
-        db_name
+    test_engine = create_engine(
+        f"sqlite:///{test_db_path.as_posix()}",
+        connect_args={"check_same_thread": False}
     )
 
-    # Подключаем API к тестовой базе
-    monkeypatch.setattr(
-        api,
-        "find_ship",
-        lambda name: find_ship(name, db_name)
+    TestingSessionLocal = sessionmaker(
+        bind=test_engine,
+        autoflush=False,
+        autocommit=False
     )
 
-    monkeypatch.setattr(
-        api,
-        "get_sorted_fleet",
-        lambda: get_sorted_fleet(db_name)
-    )
+    Base.metadata.create_all(bind=test_engine)
 
-    monkeypatch.setattr(
-        api,
-        "db_add_ship",
-        lambda ship: add_ship(ship, db_name)
-    )
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
 
-    monkeypatch.setattr(
-        api,
-        "db_delete_ship",
-        lambda name: delete_ship(name, db_name)
-    )
+    api.app.dependency_overrides[get_db] = override_get_db
 
-    monkeypatch.setattr(
-        api,
-        "update_ship_speed",
-        lambda name, speed: update_ship_speed(name, speed, db_name)
-    )
+    with TestingSessionLocal() as db:
+        test_user = User(
+            username="test_user",
+            hashed_password=hash_password("test123")
+        )
 
+        db.add(test_user)
+        db.commit()
+        port = Port(
+            name="Rotterdam",
+            country="Netherlands"
+        )
+
+        ship = ShipModel(
+            type="cargo",
+            name="Bianca",
+            speed=33,
+            year=2007,
+            cargo="Metal Pipes",
+            port=port
+        )
+
+        db.add(ship)
+        db.commit()
+
+        token = create_access_token({"sub": "test_user"})
+        client.headers = {"Authorization": f"Bearer {token}"}
+
+    yield TestingSessionLocal
+
+    api.app.dependency_overrides.clear()
+    test_engine.dispose()
 
 def test_home():
     response = client.get("/")
@@ -87,6 +96,18 @@ def test_get_ship():
     assert response.status_code == 200
     assert response.json()["name"] == "Bianca"
 
+def test_get_ships_by_country():
+    response = client.get("/ships/by-country/Netherlands")
+
+    assert response.status_code == 200
+
+    ships = response.json()
+
+    assert len(ships) == 1
+    assert ships[0]["name"] == "Bianca"
+    assert ships[0]["port"] == "Rotterdam"
+    assert ships[0]["country"] == "Netherlands"
+
 
 def test_get_ship_not_found():
     response = client.get("/ships/UnknownShip")
@@ -106,7 +127,7 @@ def test_add_ship():
         }
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 201
     assert response.json()["name"] == "Test Ship"
 
 
@@ -122,7 +143,7 @@ def test_add_cargo_ship():
         }
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 201
     assert response.json()["cargo"] == "Containers"
 
 
@@ -138,7 +159,7 @@ def test_add_passenger_ship():
         }
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 201
     assert response.json()["passengers"] == 1800
 
 
@@ -262,3 +283,78 @@ def test_add_ship_invalid_passengers():
     )
 
     assert response.status_code == 422
+
+def test_get_ships_without_token():
+    response = client.get(
+        "/ships",
+        headers={"Authorization": "Bearer invalid_token"}
+    )
+
+    assert response.status_code == 401
+
+def test_register_user(use_test_database):
+    response = client.post(
+        "/register",
+        json={
+            "username": "new_user",
+            "password": "password123"
+        }
+    )
+
+    assert response.status_code == 201
+    assert response.json()["username"] == "new_user"
+    assert "password" not in response.json()
+    with use_test_database() as db:
+        user = db.query(User).filter(
+            User.username == "new_user"
+        ).first()
+
+        assert user is not None
+        assert user.hashed_password != "password123"
+
+    login_response = client.post(
+        "/login",
+        data={
+            "username": "new_user",
+            "password": "password123"
+        }
+    )
+
+    assert login_response.status_code == 200
+    assert "access_token" in login_response.json()
+
+def test_register_duplicate_user():
+    response = client.post(
+        "/register",
+        json={
+            "username": "test_user",
+            "password": "password123"
+        }
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Пользователь уже существует"
+
+def test_login_wrong_password():
+    response = client.post(
+        "/login",
+        data={
+            "username": "test_user",
+            "password": "wrong_password"
+        }
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Неверный логин или пароль"
+
+def test_login_unknown_user():
+    response = client.post(
+        "/login",
+        data={
+            "username": "unknown_user",
+            "password": "password123"
+        }
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Неверный логин или пароль"

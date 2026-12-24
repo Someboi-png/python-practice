@@ -1,39 +1,20 @@
+from sqlalchemy.orm import Session
+from fastapi import Depends
+from fastapi.security import OAuth2PasswordRequestForm
+
+from db import get_db
+from models import Ship as ShipModel, Port, User
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
-from typing import Literal
-
-from ships import Ship, CargoShip, PassengerShip
-
-from database import (
-    create_table,
-    add_ship as db_add_ship,
-    delete_ship as db_delete_ship,
-    update_ship_speed,
-    find_ship,
-    get_sorted_fleet
+from schemas import ShipCreate, ShipUpdate, ShipResponse, ShipByCountryResponse, UserCreate, UserResponse, UserLogin
+from auth import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    get_current_user
 )
 
 app = FastAPI(title="Fleet Management System")
-
-create_table()
-
-
-# Модели данных
-
-class ShipCreate(BaseModel):
-    name: str = Field(min_length=1)
-    speed: int = Field(gt=0, le=60)
-    year: int = Field(ge=1900, le=2026)
-
-    ship_type: Literal["ordinary", "cargo", "passenger"] = "ordinary"
-    cargo: str | None = None
-    passengers: int | None = Field(default=None, gt=0)
-
-
-class ShipUpdate(BaseModel):
-    speed: int = Field(gt=0, le=60)
-
 
 # Преобразование судна в словарь
 
@@ -62,128 +43,204 @@ def home():
 
 # Получить весь флот
 
-@app.get("/ships")
-def get_ships():
-    ships = get_sorted_fleet()
-
-    result = []
-
-    for ship in ships:
-        result.append(ship_to_dict(ship))
-
-    return result
+@app.get("/ships", response_model=list[ShipResponse])
+def get_ships(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    ships = db.query(ShipModel).order_by(ShipModel.name).all()
+    return ships
 
 
 # Найти судно
 
-@app.get("/ships/{ship_name}")
-def get_ship(ship_name: str):
-    ship = find_ship(ship_name)
+@app.get("/ships/{ship_name}", response_model=ShipResponse)
+def get_ship(ship_name: str, db: Session = Depends(get_db)):
+    ship = db.query(ShipModel).filter(
+        ShipModel.name.ilike(ship_name)
+    ).first()
 
     if ship is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Судно не найдено"
-        )
+        raise HTTPException(status_code=404, detail="Судно не найдено")
 
-    return ship_to_dict(ship)
+    return ship
 
 
 # Добавить судно
 
-@app.post("/ships")
-def add_ship(ship: ShipCreate):
-    existing_ship = find_ship(ship.name)
-
+@app.post("/ships", response_model=ShipResponse, status_code=201)
+def add_ship(
+    ship: ShipCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
     if not ship.name.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Название судна не может быть пустым"
-        )
+        raise HTTPException(status_code=400, detail="Название судна не может быть пустым")
 
-    if existing_ship is not None:
-        raise HTTPException(
-            status_code=409,
-            detail="Судно с таким названием уже существует"
-        )
+    existing_ship = db.query(ShipModel).filter(
+        ShipModel.name.ilike(ship.name)
+    ).first()
+
+    if existing_ship:
+        raise HTTPException(status_code=409, detail="Судно с таким названием уже существует")
 
     if ship.ship_type == "ordinary":
-        new_ship = Ship(
-            ship.name,
-            ship.speed,
-            ship.year
+        new_ship = ShipModel(
+            type="ordinary",
+            name=ship.name,
+            speed=ship.speed,
+            year=ship.year
         )
 
     elif ship.ship_type == "cargo":
         if not ship.cargo or not ship.cargo.strip():
-            raise HTTPException(
-                status_code=400,
-                detail="Для грузового судна необходимо указать cargo"
-            )
+            raise HTTPException(status_code=400, detail="Для грузового судна необходимо указать cargo")
 
-        new_ship = CargoShip(
-            ship.name,
-            ship.speed,
-            ship.year,
-            ship.cargo
+        new_ship = ShipModel(
+            type="cargo",
+            name=ship.name,
+            speed=ship.speed,
+            year=ship.year,
+            cargo=ship.cargo
         )
 
     elif ship.ship_type == "passenger":
         if ship.passengers is None:
-            raise HTTPException(
-                status_code=400,
-                detail="Необходимо указать количество пассажиров"
-            )
+            raise HTTPException(status_code=400, detail="Необходимо указать количество пассажиров")
 
-        new_ship = PassengerShip(
-            ship.name,
-            ship.speed,
-            ship.year,
-            ship.passengers
+        new_ship = ShipModel(
+            type="passenger",
+            name=ship.name,
+            speed=ship.speed,
+            year=ship.year,
+            passengers=ship.passengers
         )
 
-    else:
-        raise HTTPException(
-            status_code=400,
-            detail="Неизвестный тип судна"
-        )
+    db.add(new_ship)
+    db.commit()
+    db.refresh(new_ship)
 
-    db_add_ship(new_ship)
-
-    return ship_to_dict(new_ship)
+    return new_ship
 
 
 # Удалить судно
 
 @app.delete("/ships/{ship_name}")
-def delete_ship(ship_name: str):
-    ship = find_ship(ship_name)
+def delete_ship(
+    ship_name: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    ship = db.query(ShipModel).filter(
+        ShipModel.name.ilike(ship_name)
+    ).first()
 
     if ship is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Судно не найдено"
-        )
+        raise HTTPException(status_code=404, detail="Судно не найдено")
 
-    db_delete_ship(ship_name)
+    db.delete(ship)
+    db.commit()
 
     return {"message": "Судно удалено"}
 
 
 # Изменить скорость судна
 
-@app.put("/ships/{ship_name}")
-def update_ship(ship_name: str, ship: ShipUpdate):
-    existing_ship = find_ship(ship_name)
+@app.put("/ships/{ship_name}", response_model=ShipResponse)
+def update_ship(
+    ship_name: str,
+    ship: ShipUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    existing_ship = db.query(ShipModel).filter(
+        ShipModel.name.ilike(ship_name)
+    ).first()
 
     if existing_ship is None:
+        raise HTTPException(status_code=404, detail="Судно не найдено")
+
+    existing_ship.speed = ship.speed
+
+    db.commit()
+    db.refresh(existing_ship)
+
+    return existing_ship
+
+
+# Найти суда по стране порта
+
+@app.get("/ships/by-country/{country}", response_model=list[ShipByCountryResponse])
+def get_ships_by_country(
+    country: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    ships = db.query(ShipModel).join(Port).filter(
+        Port.country.ilike(country)
+    ).all()
+
+    return [
+        {
+            "id": ship.id,
+            "name": ship.name,
+            "type": ship.type,
+            "speed": ship.speed,
+            "year": ship.year,
+            "cargo": ship.cargo,
+            "passengers": ship.passengers,
+            "flag": ship.flag,
+            "port": ship.port.name,
+            "country": ship.port.country
+        }
+        for ship in ships
+    ]
+
+@app.post("/register", response_model=UserResponse, status_code=201)
+def register_user(user: UserCreate, db: Session = Depends(get_db)):
+    existing_user = db.query(User).filter(
+        User.username == user.username
+    ).first()
+
+    if existing_user:
         raise HTTPException(
-            status_code=404,
-            detail="Судно не найдено"
+            status_code=409,
+            detail="Пользователь уже существует"
         )
 
-    update_ship_speed(ship_name, ship.speed)
+    new_user = User(
+        username=user.username,
+        hashed_password=hash_password(user.password)
+    )
 
-    updated_ship = find_ship(ship_name)
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
 
-    return ship_to_dict(updated_ship)
+    return new_user
+
+@app.post("/login")
+def login_user(
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db)
+):
+    existing_user = db.query(User).filter(
+        User.username == form_data.username
+    ).first()
+
+    if not existing_user or not verify_password(
+        form_data.password,
+        existing_user.hashed_password
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Неверный логин или пароль"
+        )
+
+    token = create_access_token({"sub": existing_user.username})
+
+    return {
+        "access_token": token,
+        "token_type": "bearer"
+    }
+

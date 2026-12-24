@@ -6,3 +6,4 @@ venv/
 *.json
 
 .pytest_cache/
+.env
