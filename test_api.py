@@ -198,7 +198,7 @@ def test_update_ship():
         }
     )
 
-    response = client.put(
+    response = client.patch(
         "/ships/Test Update",
         json={"speed": 35}
     )
@@ -228,7 +228,7 @@ def test_delete_ship():
 
 
 def test_update_ship_not_found():
-    response = client.put(
+    response = client.patch(
         "/ships/UnknownShip",
         json={"speed": 25}
     )

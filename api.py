@@ -149,7 +149,7 @@ def delete_ship(
 
 # Изменить скорость судна
 
-@app.put("/ships/{ship_name}", response_model=ShipResponse)
+@app.patch("/ships/{ship_name}", response_model=ShipResponse)
 def update_ship(
     ship_name: str,
     ship: ShipUpdate,
