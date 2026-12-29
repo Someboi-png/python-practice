@@ -163,7 +163,11 @@ def update_ship(
     if existing_ship is None:
         raise HTTPException(status_code=404, detail="Судно не найдено")
 
-    existing_ship.speed = ship.speed
+    if ship.speed is not None:
+        existing_ship.speed = ship.speed
+
+    if "flag" in ship.model_fields_set:
+        existing_ship.flag = ship.flag
 
     db.commit()
     db.refresh(existing_ship)

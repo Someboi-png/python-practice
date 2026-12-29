@@ -1,3 +1,4 @@
+from pydantic import ConfigDict
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -14,9 +15,8 @@ class ShipCreate(BaseModel):
 
 
 class ShipUpdate(BaseModel):
-    speed: int = Field(gt=0, le=60)
-
-from pydantic import ConfigDict
+    speed: int | None = Field(default=None, gt=0, le=60)
+    flag: str | None = None
 
 
 class ShipResponse(BaseModel):
