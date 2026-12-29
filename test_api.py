@@ -460,3 +460,11 @@ def test_create_ship_with_negative_speed():
     )
 
     assert response.status_code == 422
+
+def test_get_ship_unauthorized():
+    response = client.get(
+        "/ships/Bianca",
+        headers={"Authorization": ""}
+    )
+
+    assert response.status_code == 401

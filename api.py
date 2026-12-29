@@ -55,7 +55,11 @@ def get_ships(
 # Найти судно
 
 @app.get("/ships/{ship_name}", response_model=ShipResponse)
-def get_ship(ship_name: str, db: Session = Depends(get_db)):
+def get_ship(
+    ship_name: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
     ship = db.query(ShipModel).filter(
         ShipModel.name.ilike(ship_name)
     ).first()
