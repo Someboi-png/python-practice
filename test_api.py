@@ -358,3 +358,105 @@ def test_login_unknown_user():
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Неверный логин или пароль"
+
+def test_create_ship_with_blank_name():
+    response = client.post(
+        "/ships",
+        json={
+            "name": "   ",
+            "speed": 20,
+            "year": 2020,
+            "ship_type": "ordinary"
+        }
+    )
+
+    assert response.status_code == 422
+
+def test_create_ship_with_blank_flag():
+    response = client.post(
+        "/ships",
+        json={
+            "name": "Test Flag",
+            "speed": 20,
+            "year": 2020,
+            "flag": "   ",
+            "ship_type": "ordinary"
+        }
+    )
+
+    assert response.status_code == 422
+
+def test_update_ship_with_blank_flag():
+    response = client.patch(
+        "/ships/Flag Test",
+        json={"flag": "   "}
+    )
+
+    assert response.status_code == 422
+
+def test_create_cargo_ship_with_blank_cargo():
+    response = client.post(
+        "/ships",
+        json={
+            "name": "Test Cargo",
+            "speed": 20,
+            "year": 2020,
+            "ship_type": "cargo",
+            "cargo": "   "
+        }
+    )
+
+    assert response.status_code == 422
+
+def test_create_cargo_ship_without_cargo():
+    response = client.post(
+        "/ships",
+        json={
+            "name": "Test Cargo Empty",
+            "speed": 20,
+            "year": 2020,
+            "ship_type": "cargo"
+        }
+    )
+
+    assert response.status_code == 400
+
+def test_create_passenger_ship_without_passengers():
+    response = client.post(
+        "/ships",
+        json={
+            "name": "Test Passenger Empty",
+            "speed": 20,
+            "year": 2020,
+            "ship_type": "passenger"
+        }
+    )
+
+    assert response.status_code == 400
+
+def test_create_passenger_ship_with_zero_passengers():
+    response = client.post(
+        "/ships",
+        json={
+            "name": "Test Passenger Zero",
+            "speed": 20,
+            "year": 2020,
+            "ship_type": "passenger",
+            "passengers": 0
+        }
+    )
+
+    assert response.status_code == 422
+
+def test_create_ship_with_negative_speed():
+    response = client.post(
+        "/ships",
+        json={
+            "name": "Test Negative Speed",
+            "speed": -10,
+            "year": 2020,
+            "ship_type": "ordinary"
+        }
+    )
+
+    assert response.status_code == 422

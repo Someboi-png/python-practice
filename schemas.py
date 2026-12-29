@@ -4,19 +4,19 @@ from typing import Literal
 
 
 class ShipCreate(BaseModel):
-    name: str = Field(min_length=1)
+    name: str = Field(min_length=1, pattern=r".*\S.*")
     speed: int = Field(gt=0, le=60)
     year: int = Field(ge=1900, le=2026)
-    flag: str | None = None
+    flag: str | None = Field(default=None, pattern=r".*\S.*")
 
     ship_type: Literal["ordinary", "cargo", "passenger"] = "ordinary"
-    cargo: str | None = None
+    cargo: str | None = Field(default=None, pattern=r".*\S.*")
     passengers: int | None = Field(default=None, gt=0)
 
 
 class ShipUpdate(BaseModel):
     speed: int | None = Field(default=None, gt=0, le=60)
-    flag: str | None = None
+    flag: str | None = Field(default=None, pattern=r".*\S.*")
 
 
 class ShipResponse(BaseModel):
