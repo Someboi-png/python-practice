@@ -1,13 +1,4 @@
-name: Run tests
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-jobs:
-  name: Run tests and build Docker
+name: Run tests and build Docker
 
 on:
   push:
