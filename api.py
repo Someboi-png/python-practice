@@ -89,7 +89,8 @@ def add_ship(
             type="ordinary",
             name=ship.name,
             speed=ship.speed,
-            year=ship.year
+            year=ship.year,
+            flag=ship.flag
         )
 
     elif ship.ship_type == "cargo":
@@ -101,7 +102,8 @@ def add_ship(
             name=ship.name,
             speed=ship.speed,
             year=ship.year,
-            cargo=ship.cargo
+            cargo=ship.cargo,
+            flag=ship.flag
         )
 
     elif ship.ship_type == "passenger":
@@ -113,7 +115,8 @@ def add_ship(
             name=ship.name,
             speed=ship.speed,
             year=ship.year,
-            passengers=ship.passengers
+            passengers=ship.passengers,
+            flag=ship.flag
         )
 
     db.add(new_ship)

@@ -6,6 +6,7 @@ class ShipCreate(BaseModel):
     name: str = Field(min_length=1)
     speed: int = Field(gt=0, le=60)
     year: int = Field(ge=1900, le=2026)
+    flag: str | None = None
 
     ship_type: Literal["ordinary", "cargo", "passenger"] = "ordinary"
     cargo: str | None = None
