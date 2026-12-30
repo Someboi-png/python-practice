@@ -83,11 +83,26 @@ def test_home():
     }
 
 
-def test_get_ships():
-    response = client.get("/ships")
+def test_get_ships_by_type():
+    response = client.get("/ships?ship_type=cargo")
 
     assert response.status_code == 200
-    assert isinstance(response.json(), list)
+    assert all(ship["type"] == "cargo" for ship in response.json())
+
+def test_get_ships_by_flag():
+    response = client.get("/ships?flag=Liberia")
+
+    assert response.status_code == 200
+    assert all(ship["flag"] == "Liberia" for ship in response.json()) 
+
+def test_get_ships_by_type_and_flag():
+    response = client.get("/ships?ship_type=ordinary&flag=Liberia")
+
+    assert response.status_code == 200
+    assert all(
+        ship["type"] == "ordinary" and ship["flag"] == "Liberia"
+        for ship in response.json()
+    )       
 
 
 def test_get_ship():
