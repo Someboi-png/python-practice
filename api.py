@@ -49,6 +49,8 @@ def get_ships(
     ship_type: Literal["ordinary", "cargo", "passenger"] | None = None,
     flag: str | None = None,
     db: Session = Depends(get_db),
+    sort_by: Literal["name", "speed", "year"] = "name",
+    descending: bool = False,
     current_user: User = Depends(get_current_user)
 ):
     query = db.query(ShipModel)
@@ -59,7 +61,15 @@ def get_ships(
     if flag is not None:
         query = query.filter(ShipModel.flag == flag)    
 
-    ships = query.order_by(ShipModel.name).all()
+    sort_column = getattr(ShipModel, sort_by)
+
+    if descending:
+        query = query.order_by(sort_column.desc())
+    else:
+        query = query.order_by(sort_column.asc())
+
+    ships = query.all()
+
     return ships
 
 

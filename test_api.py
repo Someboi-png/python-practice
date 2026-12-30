@@ -95,6 +95,22 @@ def test_get_ships_by_flag():
     assert response.status_code == 200
     assert all(ship["flag"] == "Liberia" for ship in response.json()) 
 
+def test_get_ships_by_speed():
+    response = client.get("/ships?sort_by=speed")
+
+    assert response.status_code == 200
+
+    speeds = [ship["speed"] for ship in response.json()]
+    assert speeds == sorted(speeds) 
+
+def test_get_ships_by_speed_descending():
+    response = client.get("/ships?sort_by=speed&descending=true")
+
+    assert response.status_code == 200
+
+    speeds = [ship["speed"] for ship in response.json()]
+    assert speeds == sorted(speeds, reverse=True)       
+
 def test_get_ships_by_type_and_flag():
     response = client.get("/ships?ship_type=ordinary&flag=Liberia")
 
