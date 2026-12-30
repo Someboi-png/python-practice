@@ -1,3 +1,4 @@
+from typing import Literal
 from sqlalchemy.orm import Session
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordRequestForm
@@ -45,7 +46,7 @@ def home():
 
 @app.get("/ships", response_model=list[ShipResponse])
 def get_ships(
-    ship_type: str | None = None,
+    ship_type: Literal["ordinary", "cargo", "passenger"] | None = None,
     flag: str | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)

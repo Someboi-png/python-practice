@@ -102,7 +102,12 @@ def test_get_ships_by_type_and_flag():
     assert all(
         ship["type"] == "ordinary" and ship["flag"] == "Liberia"
         for ship in response.json()
-    )       
+    )  
+
+def test_get_ships_invalid_type():
+    response = client.get("/ships?ship_type=submarine")
+
+    assert response.status_code == 422         
 
 
 def test_get_ship():
