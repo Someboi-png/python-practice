@@ -45,10 +45,20 @@ def home():
 
 @app.get("/ships", response_model=list[ShipResponse])
 def get_ships(
+    ship_type: str | None = None,
+    flag: str | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    ships = db.query(ShipModel).order_by(ShipModel.name).all()
+    query = db.query(ShipModel)
+
+    if ship_type is not None:
+        query = query.filter(ShipModel.type == ship_type)
+
+    if flag is not None:
+        query = query.filter(ShipModel.flag == flag)    
+
+    ships = query.order_by(ShipModel.name).all()
     return ships
 
 
