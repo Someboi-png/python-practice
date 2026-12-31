@@ -51,6 +51,8 @@ def get_ships(
     db: Session = Depends(get_db),
     sort_by: Literal["name", "speed", "year"] = "name",
     descending: bool = False,
+    limit: int = 10,
+    offset: int = 0,
     current_user: User = Depends(get_current_user)
 ):
     query = db.query(ShipModel)
@@ -68,7 +70,7 @@ def get_ships(
     else:
         query = query.order_by(sort_column.asc())
 
-    ships = query.all()
+    ships = query.offset(offset).limit(limit).all()
 
     return ships
 

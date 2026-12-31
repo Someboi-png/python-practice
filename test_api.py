@@ -66,6 +66,19 @@ def use_test_database(tmp_path):
         db.add(ship)
         db.commit()
 
+        second_ship = ShipModel(
+            type="passenger",
+            name="Elena",
+            speed=22,
+            year=2003,
+            passengers=150
+        )
+
+        db.add(second_ship)
+        db.commit()
+
+        
+
         token = create_access_token({"sub": "test_user"})
         client.headers = {"Authorization": f"Bearer {token}"}
 
@@ -504,3 +517,9 @@ def test_get_ship_unauthorized():
     )
 
     assert response.status_code == 401
+
+def test_get_ships_pagination():
+    response = client.get("/ships?limit=2&offset=0")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2    
