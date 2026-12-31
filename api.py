@@ -2,6 +2,7 @@ from typing import Literal
 from sqlalchemy.orm import Session
 from fastapi import Depends, Query
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.exc import SQLAlchemyError
 
 from db import get_db
 from models import Ship as ShipModel, Port, User
@@ -101,16 +102,25 @@ def add_ship(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    # Проверяем название
     if not ship.name.strip():
-        raise HTTPException(status_code=400, detail="Название судна не может быть пустым")
+        raise HTTPException(
+            status_code=400,
+            detail="Название судна не может быть пустым"
+        )
 
+    # Проверяем, нет ли судна с таким названием
     existing_ship = db.query(ShipModel).filter(
         ShipModel.name.ilike(ship.name)
     ).first()
 
     if existing_ship:
-        raise HTTPException(status_code=409, detail="Судно с таким названием уже существует")
+        raise HTTPException(
+            status_code=409,
+            detail="Судно с таким названием уже существует"
+        )
 
+    # Создаём обычное судно
     if ship.ship_type == "ordinary":
         new_ship = ShipModel(
             type="ordinary",
@@ -120,9 +130,13 @@ def add_ship(
             flag=ship.flag
         )
 
+    # Создаём грузовое судно
     elif ship.ship_type == "cargo":
         if not ship.cargo or not ship.cargo.strip():
-            raise HTTPException(status_code=400, detail="Для грузового судна необходимо указать cargo")
+            raise HTTPException(
+                status_code=400,
+                detail="Для грузового судна необходимо указать cargo"
+            )
 
         new_ship = ShipModel(
             type="cargo",
@@ -133,9 +147,13 @@ def add_ship(
             flag=ship.flag
         )
 
+    # Создаём пассажирское судно
     elif ship.ship_type == "passenger":
         if ship.passengers is None:
-            raise HTTPException(status_code=400, detail="Необходимо указать количество пассажиров")
+            raise HTTPException(
+                status_code=400,
+                detail="Необходимо указать количество пассажиров"
+            )
 
         new_ship = ShipModel(
             type="passenger",
@@ -146,9 +164,18 @@ def add_ship(
             flag=ship.flag
         )
 
-    db.add(new_ship)
-    db.commit()
-    db.refresh(new_ship)
+    # Сохраняем судно в базе данных
+    try:
+        db.add(new_ship)
+        db.commit()
+        db.refresh(new_ship)
+
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка базы данных при добавлении судна"
+        )
 
     return new_ship
 
