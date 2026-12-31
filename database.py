@@ -59,7 +59,7 @@ def rows_to_objects(rows):
     fleet = []
 
     for row in rows:
-        ship_id, ship_type, name, speed, year, cargo, passengers = row
+        _, ship_type, name, speed, year, cargo, passengers = row
 
         if ship_type == "ship":
             ship = Ship(name, speed, year)
