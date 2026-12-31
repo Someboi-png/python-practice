@@ -1,5 +1,6 @@
 import json
-from ships import Ship, CargoShip, PassengerShip
+
+from ships import CargoShip, PassengerShip, Ship
 
 # ========== Преобразование объектов ==========
 

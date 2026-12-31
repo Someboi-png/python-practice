@@ -1,5 +1,14 @@
-from ships import Ship, CargoShip, PassengerShip
-from database import create_table, load_fleet_from_db, add_ship, delete_ship, update_ship_speed, get_fleet_stats, find_ship, get_sorted_fleet
+from database import (
+    add_ship,
+    create_table,
+    delete_ship,
+    find_ship,
+    get_fleet_stats,
+    get_sorted_fleet,
+    load_fleet_from_db,
+    update_ship_speed,
+)
+from ships import CargoShip, PassengerShip, Ship
 
 create_table()
 fleet = load_fleet_from_db()

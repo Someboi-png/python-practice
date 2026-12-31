@@ -1,6 +1,6 @@
 
+from sqlalchemy import Float, ForeignKey, Integer, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-from sqlalchemy import String, Integer, Float, ForeignKey
 
 
 class Base(DeclarativeBase):

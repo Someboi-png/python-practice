@@ -1,7 +1,15 @@
-from database import create_table, add_ship, load_fleet_from_db, delete_ship, update_ship_speed, get_sorted_fleet
-from ships import Ship, CargoShip, PassengerShip
-from database import find_ship
-from database import get_fleet_stats
+from database import (
+    add_ship,
+    create_table,
+    delete_ship,
+    find_ship,
+    get_fleet_stats,
+    get_sorted_fleet,
+    load_fleet_from_db,
+    update_ship_speed,
+)
+from ships import CargoShip, PassengerShip, Ship
+
 
 def test_delete_ship(tmp_path):
     db_name = str(tmp_path / "test_fleet.db")

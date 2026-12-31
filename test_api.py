@@ -1,14 +1,13 @@
 import pytest
-import api
-
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from db import get_db
-from models import Base, Ship as ShipModel, Port, User
+import api
 from auth import create_access_token, hash_password
-
+from db import get_db
+from models import Base, Port, User
+from models import Ship as ShipModel
 
 client = TestClient(api.app)
 

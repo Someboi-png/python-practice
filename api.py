@@ -1,19 +1,21 @@
 from typing import Literal
-from sqlalchemy.orm import Session
-from fastapi import Depends, Query
+
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
+from auth import create_access_token, get_current_user, hash_password, verify_password
 from db import get_db
-from models import Ship as ShipModel, Port, User
-
-from fastapi import FastAPI, HTTPException
-from schemas import ShipCreate, ShipUpdate, ShipResponse, ShipByCountryResponse, UserCreate, UserResponse, UserLogin
-from auth import (
-    hash_password,
-    verify_password,
-    create_access_token,
-    get_current_user
+from models import Port, User
+from models import Ship as ShipModel
+from schemas import (
+    ShipByCountryResponse,
+    ShipCreate,
+    ShipResponse,
+    ShipUpdate,
+    UserCreate,
+    UserResponse,
 )
 
 app = FastAPI(title="Fleet Management System")

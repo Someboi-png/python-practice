@@ -1,4 +1,4 @@
-from ships import Ship, CargoShip, PassengerShip
+from ships import CargoShip, PassengerShip, Ship
 
 
 def test_cargo_ship_creation():

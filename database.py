@@ -1,5 +1,6 @@
-from ships import Ship, CargoShip, PassengerShip
 import sqlite3
+
+from ships import CargoShip, PassengerShip, Ship
 
 
 def create_table(db_name="fleet_database.db"):
