@@ -523,3 +523,8 @@ def test_get_ships_pagination():
 
     assert response.status_code == 200
     assert len(response.json()) == 2    
+
+def test_get_ships_invalid_limit():
+    response = client.get("/ships?limit=0")
+
+    assert response.status_code == 422    

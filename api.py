@@ -1,6 +1,6 @@
 from typing import Literal
 from sqlalchemy.orm import Session
-from fastapi import Depends
+from fastapi import Depends, Query
 from fastapi.security import OAuth2PasswordRequestForm
 
 from db import get_db
@@ -51,8 +51,8 @@ def get_ships(
     db: Session = Depends(get_db),
     sort_by: Literal["name", "speed", "year"] = "name",
     descending: bool = False,
-    limit: int = 10,
-    offset: int = 0,
+    limit: int = Query(default=10, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user)
 ):
     query = db.query(ShipModel)
