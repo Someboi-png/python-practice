@@ -1,5 +1,15 @@
 
+import logging
+
 from fastapi import FastAPI
+
+logger = logging.getLogger(__name__)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    force=True,
+)
 
 from routers.auth import router as auth_router
 from routers.ships import router as ships_router
@@ -30,6 +40,7 @@ def ship_to_dict(ship):
 
 @app.get("/")
 def home():
+    logger.info("Fleet Management System API запущен")
     return {"message": "Fleet Management System API"}
 
 

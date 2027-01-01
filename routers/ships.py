@@ -1,3 +1,4 @@
+import logging
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -10,6 +11,7 @@ from models import Port, User
 from models import Ship as ShipModel
 from schemas import ShipByCountryResponse, ShipCreate, ShipResponse, ShipUpdate
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ships", tags=["Ships"])
 
 @router.get("", response_model=list[ShipResponse])
@@ -124,8 +126,10 @@ def add_ship(
         db.add(new_ship)
         db.commit()
         db.refresh(new_ship)
+        logger.info("Создано новое судно: %s", new_ship.name)
 
     except SQLAlchemyError:
+        logger.exception("Ошибка базы данных при добавлении судна")
         db.rollback()
         raise HTTPException(
             status_code=500,
