@@ -1,6 +1,8 @@
 import os
 
 from dotenv import load_dotenv
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 load_dotenv()
 
@@ -10,7 +12,6 @@ from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from sqlalchemy.orm import Session
 
 from db import get_db
 from models import User
@@ -59,9 +60,9 @@ def decode_access_token(token: str):
     except JWTError:
         return None
 
-def get_current_user(
+async def get_current_user(
     token: str = Depends(oauth2_scheme),
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
     payload = decode_access_token(token)
 
@@ -77,7 +78,12 @@ def get_current_user(
     if username is None:
         raise HTTPException(status_code=401, detail="Недействительный токен")
 
-    user = db.query(User).filter(User.username == username).first()
+
+
+    result = await db.execute(
+        select(User).where(User.username == username)
+    )
+    user = result.scalars().first()
 
     if user is None:
         raise HTTPException(status_code=401, detail="Пользователь не найден")

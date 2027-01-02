@@ -1,7 +1,10 @@
+import asyncio
+from sqlalchemy import select
+
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 import api
 from auth import create_access_token, hash_password
@@ -18,73 +21,73 @@ client = TestClient(api.app)
 def use_test_database(tmp_path):
     test_db_path = tmp_path / "test_fleet.db"
 
-    test_engine = create_engine(
-        f"sqlite:///{test_db_path.as_posix()}",
-        connect_args={"check_same_thread": False}
+    test_engine = create_async_engine(
+        f"sqlite+aiosqlite:///{test_db_path.as_posix()}",
+        poolclass=NullPool
     )
 
-    TestingSessionLocal = sessionmaker(
+    TestingSessionLocal = async_sessionmaker(
         bind=test_engine,
-        autoflush=False,
-        autocommit=False
+        class_=AsyncSession,
+        expire_on_commit=False
     )
 
-    Base.metadata.create_all(bind=test_engine)
+    async def setup_database():
+        async with test_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
 
-    def override_get_db():
-        db = TestingSessionLocal()
-        try:
+    asyncio.run(setup_database())
+
+    async def override_get_db():
+        async with TestingSessionLocal() as db:
             yield db
-        finally:
-            db.close()
 
+    # Ключевая строка — подключаем тестовую БД
     api.app.dependency_overrides[get_db] = override_get_db
 
-    with TestingSessionLocal() as db:
-        test_user = User(
-            username="test_user",
-            hashed_password=hash_password("test123")
-        )
+    async def setup_test_data():
+        async with TestingSessionLocal() as db:
+            test_user = User(
+                username="test_user",
+                hashed_password=hash_password("test123")
+            )
+            db.add(test_user)
 
-        db.add(test_user)
-        db.commit()
-        port = Port(
-            name="Rotterdam",
-            country="Netherlands"
-        )
+            port = Port(
+                name="Rotterdam",
+                country="Netherlands"
+            )
 
-        ship = ShipModel(
-            type="cargo",
-            name="Bianca",
-            speed=33,
-            year=2007,
-            cargo="Metal Pipes",
-            port=port
-        )
+            ship = ShipModel(
+                type="cargo",
+                name="Bianca",
+                speed=33,
+                year=2007,
+                cargo="Metal Pipes",
+                port=port
+            )
+            db.add(ship)
 
-        db.add(ship)
-        db.commit()
+            second_ship = ShipModel(
+                type="passenger",
+                name="Elena",
+                speed=22,
+                year=2003,
+                passengers=150
+            )
+            db.add(second_ship)
 
-        second_ship = ShipModel(
-            type="passenger",
-            name="Elena",
-            speed=22,
-            year=2003,
-            passengers=150
-        )
+            await db.commit()
 
-        db.add(second_ship)
-        db.commit()
+            token = create_access_token({"sub": "test_user"})
+            client.headers = {"Authorization": f"Bearer {token}"}
 
-        
-
-        token = create_access_token({"sub": "test_user"})
-        client.headers = {"Authorization": f"Bearer {token}"}
+    asyncio.run(setup_test_data())
 
     yield TestingSessionLocal
 
     api.app.dependency_overrides.clear()
-    test_engine.dispose()
+    asyncio.run(test_engine.dispose())
 
 def test_home():
     response = client.get("/")
@@ -352,13 +355,18 @@ def test_register_user(use_test_database):
     assert response.status_code == 201
     assert response.json()["username"] == "new_user"
     assert "password" not in response.json()
-    with use_test_database() as db:
-        user = db.query(User).filter(
-            User.username == "new_user"
-        ).first()
 
-        assert user is not None
-        assert user.hashed_password != "password123"
+    async def get_registered_user():
+        async with use_test_database() as db:
+            result = await db.execute(
+                select(User).where(User.username == "new_user")
+            )
+            return result.scalars().first()
+
+    user = asyncio.run(get_registered_user())
+
+    assert user is not None
+    assert user.hashed_password != "password123"
 
     login_response = client.post(
         "/login",

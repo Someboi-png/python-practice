@@ -1,5 +1,6 @@
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
@@ -14,7 +15,17 @@ logging.basicConfig(
 from routers.auth import router as auth_router
 from routers.ships import router as ships_router
 
-app = FastAPI(title="Fleet Management System")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("Fleet Management System API запущен")
+    yield
+    logger.info("Fleet Management System API остановлен")
+
+app = FastAPI(
+    title="Fleet Management System",
+    lifespan=lifespan
+)
 app.include_router(auth_router)
 app.include_router(ships_router)
 

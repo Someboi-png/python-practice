@@ -2,8 +2,10 @@ import logging
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from auth import get_current_user
 from db import get_db
@@ -15,23 +17,23 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ships", tags=["Ships"])
 
 @router.get("", response_model=list[ShipResponse])
-def get_ships(
+async def get_ships(
     ship_type: Literal["ordinary", "cargo", "passenger"] | None = None,
     flag: str | None = None,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     sort_by: Literal["name", "speed", "year"] = "name",
     descending: bool = False,
     limit: int = Query(default=10, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user)
 ):
-    query = db.query(ShipModel)
+    query = select(ShipModel)
 
     if ship_type is not None:
-        query = query.filter(ShipModel.type == ship_type)
+        query = query.where(ShipModel.type == ship_type)
 
     if flag is not None:
-        query = query.filter(ShipModel.flag == flag)
+        query = query.where(ShipModel.flag == flag)
 
     sort_column = getattr(ShipModel, sort_by)
 
@@ -40,19 +42,41 @@ def get_ships(
     else:
         query = query.order_by(sort_column.asc())
 
-    ships = query.offset(offset).limit(limit).all()
+    query = query.offset(offset).limit(limit)
+
+    try:
+        result = await db.execute(query)
+        ships = result.scalars().all()
+
+    except SQLAlchemyError:
+        logger.exception("Ошибка базы данных при получении списка судов")
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка базы данных при получении списка судов"
+        )
 
     return ships
 
 @router.get("/{ship_name}", response_model=ShipResponse)
-def get_ship(
+async def get_ship(
     ship_name: str,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    ship = db.query(ShipModel).filter(
-        ShipModel.name.ilike(ship_name)
-    ).first()
+    try:
+        result = await db.execute(
+            select(ShipModel).where(
+                ShipModel.name.ilike(ship_name)
+            )
+        )
+        ship = result.scalars().first()
+
+    except SQLAlchemyError:
+        logger.exception("Ошибка базы данных при поиске судна")
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка базы данных при поиске судна"
+        )
 
     if ship is None:
         raise HTTPException(status_code=404, detail="Судно не найдено")
@@ -60,9 +84,9 @@ def get_ship(
     return ship
 
 @router.post("", response_model=ShipResponse, status_code=201)
-def add_ship(
+async def add_ship(
     ship: ShipCreate,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     if not ship.name.strip():
@@ -71,9 +95,12 @@ def add_ship(
             detail="Название судна не может быть пустым"
         )
 
-    existing_ship = db.query(ShipModel).filter(
-        ShipModel.name.ilike(ship.name)
-    ).first()
+    result = await db.execute(
+        select(ShipModel).where(
+            ShipModel.name.ilike(ship.name)
+        )
+    )
+    existing_ship = result.scalars().first()
 
     if existing_ship:
         raise HTTPException(
@@ -124,13 +151,13 @@ def add_ship(
 
     try:
         db.add(new_ship)
-        db.commit()
-        db.refresh(new_ship)
+        await db.commit()
+        await db.refresh(new_ship)
         logger.info("Создано новое судно: %s", new_ship.name)
 
     except SQLAlchemyError:
         logger.exception("Ошибка базы данных при добавлении судна")
-        db.rollback()
+        await db.rollback()
         raise HTTPException(
             status_code=500,
             detail="Ошибка базы данных при добавлении судна"
@@ -139,33 +166,48 @@ def add_ship(
     return new_ship
 
 @router.delete("/{ship_name}")
-def delete_ship(
+async def delete_ship(
     ship_name: str,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    ship = db.query(ShipModel).filter(
-        ShipModel.name.ilike(ship_name)
-    ).first()
+    result = await db.execute(
+        select(ShipModel).where(
+            ShipModel.name.ilike(ship_name)
+        )
+    )
+    ship = result.scalars().first()
 
     if ship is None:
         raise HTTPException(status_code=404, detail="Судно не найдено")
 
-    db.delete(ship)
-    db.commit()
+    try:
+        await db.delete(ship)
+        await db.commit()
+
+    except SQLAlchemyError:
+        logger.exception("Ошибка базы данных при удалении судна")
+        await db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка базы данных при удалении судна"
+        )
 
     return {"message": "Судно удалено"}
 
 @router.patch("/{ship_name}", response_model=ShipResponse)
-def update_ship(
+async def update_ship(
     ship_name: str,
     ship_update: ShipUpdate,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    ship = db.query(ShipModel).filter(
-        ShipModel.name.ilike(ship_name)
-    ).first()
+    result = await db.execute(
+        select(ShipModel).where(
+            ShipModel.name.ilike(ship_name)
+        )
+    )
+    ship = result.scalars().first()
 
     if ship is None:
         raise HTTPException(status_code=404, detail="Судно не найдено")
@@ -176,23 +218,43 @@ def update_ship(
     if "flag" in ship_update.model_fields_set:
         ship.flag = ship_update.flag
 
-    db.commit()
-    db.refresh(ship)
+    try:
+        await db.commit()
+        await db.refresh(ship)
 
-    return ship        
+    except SQLAlchemyError:
+        logger.exception("Ошибка базы данных при обновлении судна")
+        await db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка базы данных при обновлении судна"
+        )
+
+    return ship
 
 @router.get("/by-country/{country}", response_model=list[ShipByCountryResponse])
-def get_ships_by_country(
+async def get_ships_by_country(
     country: str,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    ships = (
-        db.query(ShipModel)
-        .join(Port)
-        .filter(Port.country.ilike(country))
-        .all()
-    )
+    try:
+        query = (
+            select(ShipModel)
+            .options(selectinload(ShipModel.port))
+            .join(Port)
+            .where(Port.country.ilike(country))
+        )
+
+        result = await db.execute(query)
+        ships = result.scalars().all()
+
+    except SQLAlchemyError:
+        logger.exception("Ошибка базы данных при поиске судов по стране")
+        raise HTTPException(
+            status_code=500,
+            detail="Ошибка базы данных при поиске судов по стране"
+        )
 
     return [
         {

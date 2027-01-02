@@ -1,28 +1,34 @@
 import os
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "sqlite:///./fleet_database.db"
-)
-
-engine = create_engine(DATABASE_URL)
-
-SessionLocal = sessionmaker(
-    bind=engine,
-    autoflush=False,
-    autocommit=False
-)
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from models import Base
 
-Base.metadata.create_all(bind=engine)
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "sqlite+aiosqlite:///./fleet_database.db"
+)
 
-def get_db():
-    db = SessionLocal()
-    try:
+# Переключаем драйвер PostgreSQL на асинхронный
+DATABASE_URL = DATABASE_URL.replace(
+    "postgresql+psycopg2://",
+    "postgresql+asyncpg://"
+)
+
+engine = create_async_engine(DATABASE_URL)
+
+SessionLocal = async_sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    expire_on_commit=False
+)
+
+
+async def get_db():
+    async with SessionLocal() as db:
         yield db
-    finally:
-        db.close()
+
+
+async def create_tables():
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)

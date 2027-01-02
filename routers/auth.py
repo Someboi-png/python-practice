@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth import create_access_token, hash_password, verify_password
 from db import get_db
@@ -11,10 +12,14 @@ router = APIRouter(tags=["Authentication"])
 
 
 @router.post("/register", response_model=UserResponse, status_code=201)
-def register_user(user: UserCreate, db: Session = Depends(get_db)):
-    existing_user = db.query(User).filter(
-        User.username == user.username
-    ).first()
+async def register_user(
+    user: UserCreate,
+    db: AsyncSession = Depends(get_db)
+):
+    result = await db.execute(
+        select(User).where(User.username == user.username)
+    )
+    existing_user = result.scalars().first()
 
     if existing_user:
         raise HTTPException(
@@ -28,20 +33,20 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
     )
 
     db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+    await db.commit()
+    await db.refresh(new_user)
 
     return new_user
 
-
 @router.post("/login")
-def login_user(
+async def login_user(
     form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
-    existing_user = db.query(User).filter(
-        User.username == form_data.username
-    ).first()
+    result = await db.execute(
+        select(User).where(User.username == form_data.username)
+    )
+    existing_user = result.scalars().first()
 
     if not existing_user or not verify_password(
         form_data.password,
