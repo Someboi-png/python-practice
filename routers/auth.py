@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
@@ -8,6 +10,7 @@ from db import get_db
 from models import User
 from schemas import UserCreate, UserResponse
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Authentication"])
 
 
@@ -35,6 +38,7 @@ async def register_user(
     db.add(new_user)
     await db.commit()
     await db.refresh(new_user)
+    logger.info("Зарегистрирован новый пользователь: %s", new_user.username)
 
     return new_user
 
@@ -58,6 +62,7 @@ async def login_user(
         )
 
     token = create_access_token({"sub": existing_user.username})
+    logger.info("Успешный вход пользователя: %s", existing_user.username)
 
     return {
         "access_token": token,

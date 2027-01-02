@@ -184,6 +184,7 @@ async def delete_ship(
     try:
         await db.delete(ship)
         await db.commit()
+        logger.info("Удалено судно: %s", ship.name)
 
     except SQLAlchemyError:
         logger.exception("Ошибка базы данных при удалении судна")
@@ -221,6 +222,7 @@ async def update_ship(
     try:
         await db.commit()
         await db.refresh(ship)
+        logger.info("Обновлено судно: %s", ship.name)
 
     except SQLAlchemyError:
         logger.exception("Ошибка базы данных при обновлении судна")

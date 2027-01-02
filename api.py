@@ -51,7 +51,6 @@ def ship_to_dict(ship):
 
 @app.get("/")
 def home():
-    logger.info("Fleet Management System API запущен")
-    return {"message": "Fleet Management System API"}
+   return {"message": "Fleet Management System API"}
 
 
